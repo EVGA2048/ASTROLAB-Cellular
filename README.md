@@ -10,12 +10,12 @@
 </p>
 
 <p align="center">
-  <a href="#features">功能</a> · <a href="#hardware">硬件</a> · <a href="#architecture">架构</a> · <a href="#build">编译</a> · <a href="#development">开发状态</a> · <a href="#english">English</a>
+  <a href="#features">功能</a> · <a href="#hardware">硬件</a> · <a href="#architecture">架构</a> · <a href="#build">编译</a> · <a href="#development">开发状态</a> · <a href="#notes">注意事项</a> · <a href="#english">English</a>
 </p>
 
 ---
 
-**Cellular** 是 ASTROLAB 的原生 macOS WWAN 管理工具，用于 USB 蜂窝通信模块的配置、网络监测、短信与通话。当前适配移远 RM500U-CNV（RM500U 中国版本）；Windows 版本尚未实现。
+**Cellular** 是 ASTROLAB 的原生 macOS WWAN 管理工具，用于 USB 蜂窝通信模块的配置、网络监测、短信与通话。当前适配移远 RM500U-CNV。
 
 <a id="features"></a>
 
@@ -31,9 +31,7 @@
 | CALLS | 拨号、接听、挂断、通话记录、实验性 USB PCM 双向音频及本地双轨录音 |
 | TERMINAL | AT 命令与响应日志 |
 
-流量监测按 RM500U 对应的 macOS 网络接口读取系统计数器，显示 60 秒历史及本次累计，不主动测速。ECM 已验证；其他模式需要主机驱动枚举网络接口。
-
-**连接 Wi-Fi 不等于默认路由走 Wi-Fi。** ECM 可能被 macOS 优先选为默认网络出口。若希望仅使用模块的短信及电话功能，可在系统网络设置中调整服务顺序，或停用其数据网络服务。统计值为接口流量，不是运营商计费数据。
+流量监测读取 RM500U 对应网络接口的收发计数，显示实时速率、60 秒历史及累计流量。
 
 <a id="hardware"></a>
 
@@ -48,8 +46,6 @@
 | AT 通道 | Vendor-specific USB interface 4 |
 | 网络接口 | ECM 实机验证；MBIM AT 通信已验证 |
 | USB Audio | UAC 8 kHz 单声道输入与输出已枚举 |
-
-目前底层 USB 匹配规则针对该型号与接口，其他 RM500 系列变体、不同固件以及其他厂商模块均未验证。协议列表中的 RNDIS / NCM 配置支持不代表 macOS 已提供相应驱动。
 
 <a id="architecture"></a>
 
@@ -81,13 +77,13 @@
 | Traffic | I/O Registry 接口识别与系统收发计数器 |
 | Storage | UserDefaults 本地记录、SIM / 模块短信存储、CAF 文件 |
 
-短信发送记录及通话记录按 SIM 区分，录音仅在用户主动确认后保存在本机。应用不依赖云服务。开发版本并非加密通信工具，导出数据和 AT 日志可能包含个人信息。
+短信发送记录与通话记录按 SIM 归档，录音保存为本地 CAF 文件。应用不依赖云服务。
 
 <a id="build"></a>
 
 ## 04 / Build
 
-macOS 13+，Xcode Command Line Tools，Homebrew libusb。当前在 Apple Silicon 实机编译，Intel Mac 尚未验证。
+macOS 13+，Xcode Command Line Tools，Homebrew libusb。开发平台为 Apple Silicon。
 
 ~~~bash
 xcode-select --install
@@ -96,7 +92,7 @@ brew install libusb
 open "build/ASTROLAB Cellular.app"
 ~~~
 
-构建脚本生成应用图标、编译 USB helper 与 SwiftUI 应用并执行临时签名；尚未进行 Apple 公证。仓库不包含预编译应用或用户数据。
+构建脚本生成应用图标、编译 USB helper 与 SwiftUI 应用，并执行 ad-hoc 签名。
 
 <a id="development"></a>
 
@@ -118,7 +114,19 @@ open "build/ASTROLAB Cellular.app"
 | 0.2.0 | IMEI 条码、短信及电话原型 |
 | 0.1.0 | macOS USB AT 通信及 WWAN 配置 |
 
-开发限制：国际短信在部分网络下仍有收发异常；实际双向通话音频尚待验证；接收长短信暂未自动合并；其他模块、Windows 及未测试网络模式不保证兼容。发送成功回执仅代表已提交，不保证送达。
+<a id="notes"></a>
+
+## 06 / 可能需要的注意事项
+
+<details>
+<summary>网络、兼容性与当前开发状态</summary>
+
+- macOS 可能将 ECM 选为默认出口。仅使用短信和电话时，可在网络设置中将 Wi-Fi 排在模块之前，或停用模块的网络服务。流量统计为接口收发量，并非运营商账单。
+- ECM 流量统计及 MBIM AT 通信已测试；NCM / RNDIS 取决于系统驱动。其他模块、固件和 Intel Mac 待测试，Windows 版本待开发。
+- 部分网络的国际短信收发、双向通话音频仍在调试；接收长短信暂未自动合并。「已提交」为模块发送回执。
+- 本地构建未经过 Apple 公证。分享 AT 日志前可先隐藏设备识别号码及短信内容。
+
+</details>
 
 ### Third-party components
 
@@ -130,7 +138,7 @@ open "build/ASTROLAB Cellular.app"
 
 Cellular is a native macOS WWAN management utility by ASTROLAB, currently adapted to the Quectel RM500U-CNV. It provides USB network mode configuration, cellular and SIM diagnostics, interface traffic monitoring, SMS conversations, call control and experimental USB audio with local two-track recording.
 
-Built with SwiftUI, libusb and CoreAudio. ECM and AT communication in MBIM have been tested on Apple Silicon. International SMS delivery and end-to-end call audio are still under investigation. Other modem variants and Windows support are not yet validated.
+Built with SwiftUI, libusb and CoreAudio. The current development platform is Apple Silicon. See [Notes](#notes) for compatibility and development status.
 
 ---
 
