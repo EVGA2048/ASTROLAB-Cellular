@@ -92,6 +92,8 @@ brew install libusb
 open "build/ASTROLAB Cellular.app"
 ~~~
 
+Apple Silicon 发行包：[Releases](https://github.com/EVGA2048/ASTROLAB-Cellular/releases)。可使用 \`./scripts/release.sh\` 构建随包动态库及 ZIP 发行文件。
+
 构建脚本生成应用图标、编译 USB helper 与 SwiftUI 应用，并执行 ad-hoc 签名。
 
 <a id="development"></a>
@@ -134,7 +136,7 @@ open "build/ASTROLAB Cellular.app"
 
 ### Third-party components
 
-[libusb](https://github.com/libusb/libusb) 适用 LGPL-2.1-or-later；本仓库构建依赖用户本地安装的 libusb，暂不发布静态链接二进制。Cellular 源码许可证暂未确定。
+[libusb](https://github.com/libusb/libusb) 适用 LGPL-2.1-or-later；开发构建使用本地 libusb；发行包内置动态链接版 libusb 1.0.30，附对应源码及许可证。Cellular 源码许可证暂未确定。
 
 <a id="english"></a>
 
