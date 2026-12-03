@@ -1,0 +1,15 @@
+.DS_Store
+*.app/
+*.dmg
+*.zip
+*.log
+*.caf
+*.wav
+*.v0*
+Backups/
+build/
+icon.iconset/
+wwanctl
+wwanctl.new
+.env
+*.local

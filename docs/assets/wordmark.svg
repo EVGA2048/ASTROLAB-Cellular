@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="240" viewBox="0 0 960 240" role="img" aria-label="ASTROLAB Cellular">
+ <rect width="960" height="240" rx="18" fill="#F5F5F7"/>
+ <defs><linearGradient id="metal" x2="0" y2="1"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#D9DCE1"/></linearGradient></defs>
+ <path d="M80 39 H190 Q218 39 218 67 V201 H80 Q52 201 52 173 V67 Q52 39 80 39Z" fill="url(#metal)" stroke="#C7CAD0"/>
+ <g fill="#272E3D"><rect x="85" y="139" width="19" height="29"/><rect x="112" y="118" width="19" height="50"/><rect x="139" y="97" width="19" height="71"/><rect x="166" y="76" width="19" height="92"/></g>
+ <path d="M218 159 V201 H176Z" fill="#2148D1"/>
+ <g font-family="Arial, Helvetica, sans-serif"><text x="256" y="83" font-size="23" letter-spacing="5" font-weight="600" fill="#626875">ASTROLAB</text><text x="253" y="148" font-size="64" font-weight="600" fill="#242A35">Cellular</text><text x="257" y="180" font-size="19" fill="#626875" letter-spacing="1">WWAN Management Utility</text></g>
+</svg>
