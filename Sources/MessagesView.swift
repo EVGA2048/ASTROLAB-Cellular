@@ -48,7 +48,7 @@ struct MessageBubble:Shape{
 struct MessagesView:View{
  @ObservedObject var m:Store
  let dial:(String)->Void
- @State private var drafts:[String:String]=[:]
+ @AppStorage("smsNotificationPreviews") private var smsPreviews=false
  @State private var diagnostics=false
  @Environment(\.colorScheme) private var colorScheme
  @FocusState private var focus:Field?
@@ -61,7 +61,7 @@ struct MessagesView:View{
  var canSend:Bool{ready && SMSCodec.encode(address,m.smsText) != nil && (m.smsMethod != "text" || SMSCodec.textCompatible(m.smsText))}
  func select(_ n:String){
   if n==peer && !n.isEmpty{focus = .composer;return}
-  drafts[peer]=m.smsText;m.selectedPeer=n;m.smsNumber=n.isEmpty ? "":PhonePresentation.display(m.replyAddress(n),mcc:m.homeMCC);m.smsText=drafts[n] ?? ""
+  m.messageDrafts[peer]=m.smsText;m.selectedPeer=n;m.smsNumber=n.isEmpty ? "":PhonePresentation.display(m.replyAddress(n),mcc:m.homeMCC);m.smsText=m.messageDrafts[n] ?? ""
   focus=n.isEmpty ? .recipient:.composer
  }
  func send(){
@@ -81,7 +81,7 @@ struct MessagesView:View{
     composer
    }.frame(minWidth:350,maxWidth:.infinity,maxHeight:.infinity)
   }.background(Color(nsColor:.textBackgroundColor))
-  .onChange(of:m.simKey){_ in drafts=[:]}
+
  }
  var sidebar:some View{
   VStack(spacing:0){
@@ -94,7 +94,7 @@ struct MessagesView:View{
     ForEach(peers,id:\.self){n in
      Button{select(n)}label:{
       VStack(alignment:.leading,spacing:5){
-       HStack{Text(PhonePresentation.display(n,mcc:m.homeMCC)).font(.system(size:13,weight:.semibold)).lineLimit(1);Spacer(minLength:4);Text(shortDate(m.thread(n).first?.date ?? "")).font(.system(size:10)).foregroundStyle(.secondary)}
+       HStack{if m.newSMS.contains(where:{m.conversationKey($0.row.number)==n}){Image(systemName:"circle.fill").font(.system(size:6)).foregroundStyle(blue)};Text(PhonePresentation.display(n,mcc:m.homeMCC)).font(.system(size:13,weight:.semibold)).lineLimit(1);Spacer(minLength:4);Text(shortDate(m.thread(n).first?.date ?? "")).font(.system(size:10)).foregroundStyle(.secondary)}
        Text(m.thread(n).first?.body ?? "").font(.system(size:12)).foregroundStyle(.secondary).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading)
       }.padding(.vertical,5)
      }.buttonStyle(NavItemStyle(selected:peer==n))
@@ -104,7 +104,7 @@ struct MessagesView:View{
    }}.frame(maxHeight:.infinity)
    Divider()
    HStack{Button{Task{await m.refreshInbox()}}label:{Image(systemName:"arrow.clockwise").frame(width:28,height:27)}.buttonStyle(.plain).disabled(!ready).help("同步短信");Spacer()
-    Menu{Button("修复接收"){m.ask("修复短信接收","配置新短信存储及通知。",["AT+CNMI=2,1,0,0,0","AT+CPMS=\"ME\",\"ME\",\"ME\""])}.disabled(!ready);Button("清除本地发送记录"){m.pending=Change(title:"清除发送记录",detail:"仅删除本机发送记录。",commands:[],reload:false,localClear:"sent")}.disabled(m.sent.isEmpty)}label:{Image(systemName:"ellipsis").frame(width:26,height:27)}.menuStyle(.borderlessButton).fixedSize()
+    Menu{Toggle("通知显示短信正文",isOn:$smsPreviews);Divider();Button("修复接收"){m.ask("修复短信接收","配置新短信存储及通知。",["AT+CNMI=2,1,0,0,0","AT+CPMS=\"ME\",\"ME\",\"ME\""])}.disabled(!ready);Button("清除本地发送记录"){m.pending=Change(title:"清除发送记录",detail:"仅删除本机发送记录。",commands:[],reload:false,localClear:"sent")}.disabled(m.sent.isEmpty)}label:{Image(systemName:"ellipsis").frame(width:26,height:27)}.menuStyle(.borderlessButton).fixedSize()
    }.padding(.horizontal,12).padding(.vertical,5)
   }.background(Color(nsColor:.windowBackgroundColor))
  }
@@ -164,6 +164,7 @@ struct MessagesView:View{
  }
  var composer:some View{
   VStack(alignment:.leading,spacing:7){
+   if let draft=m.notificationDraft{HStack{Text("通知回复 · "+PhonePresentation.display(draft.number)).font(.system(size:11));Spacer();Button("查看并发送"){guard m.pending==nil else{return};m.pending=Change(title:"发送短信",detail:draft.number+"\n"+draft.body,commands:[],reload:false,draft:draft)}.disabled(!ready || m.pending != nil);Button("取消"){m.notificationDraft=nil}.buttonStyle(.borderless)}}
    if !m.smsResult.isEmpty{HStack{Text(m.smsResult).font(.system(size:11)).foregroundStyle(.secondary);Spacer();if !m.smsDiagnostic.isEmpty{Button("详情"){diagnostics.toggle()}.buttonStyle(.plain).foregroundStyle(blue).popover(isPresented:$diagnostics){ScrollView{Text(m.smsDiagnostic).font(.system(size:11,design:.monospaced)).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)}.padding(16).frame(width:400,height:260)}}}}
    HStack(alignment:.bottom,spacing:10){
     ZStack(alignment:.topLeading){
@@ -190,7 +191,7 @@ extension Root {
    if m.modeNeedsRestart{Text("待重启").foregroundStyle(blue).lineLimit(1)}
    Spacer(minLength:2)
    if m.busy{Text("处理中").lineLimit(1)}else if let d=m.updated{Text(d,style:.time).monospacedDigit().lineLimit(1).help(m.status.isEmpty ? "最近刷新":m.status)}
-   Text("0.6.5").monospacedDigit()
+   Text("0.6.6").monospacedDigit()
   }.font(.system(size:10)).foregroundStyle(.secondary).padding(.horizontal,12).frame(height:27).background(Color(nsColor:.windowBackgroundColor))
  }
  func statusItem(_ icon:String,_ label:String)->some View{HStack(spacing:4){Image(systemName:icon);Text(label).lineLimit(1)}}

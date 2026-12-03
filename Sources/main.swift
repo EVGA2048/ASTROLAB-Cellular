@@ -74,6 +74,10 @@ struct Change:Identifiable{let id=UUID();let title:String;let detail:String;let 
  @Published var smsDiagnostic=""
  @Published var smsResult=""
  @Published var smsLoaded=false
+ @Published var newSMS:[MessageArrival]=[]
+ @Published var notificationDraft:SendDraft?
+ var inboxTracker=InboxTracker()
+ var messageDrafts:[String:String]=[:]
  @Published var callHistory:[CallRecord]=[]
  @Published var callResult=""
  @Published var callDiagnostic=""
@@ -95,7 +99,7 @@ struct Change:Identifiable{let id=UUID();let title:String;let detail:String;let 
   let cmds=full ? queries:live
   let result=await Task.detached{(Transport.run(cmds),USBModeProbe.detect())}.value
   let r=result.0
-  if !r.error.isEmpty{error=r.error;connected=false;activeUSBMode=nil;raw=[:];messages=[];smsStorageLoaded="";inbox=[];sent=[];callHistory=[];simKey="";selectedPeer="";smsLoaded=false;return}
+  if !r.error.isEmpty{error=r.error;connected=false;activeUSBMode=nil;raw=[:];messages=[];smsStorageLoaded="";inbox=[];sent=[];callHistory=[];simKey="";selectedPeer="";smsLoaded=false;resetMessageAlerts();return}
   raw.merge(r.values){_,b in b};connected=true;activeUSBMode=result.1;if let a=activeUSBMode,let c=configuredMode{usbModePending=a != c;if !usbModePending && !usbModeNote.isEmpty && !rebooting{usbModeNote=""}};updated=Date();syncSIM();trackCalls();if !telephonyReady{messages=[];smsStorageLoaded="";inbox=[];smsLoaded=false}
   if full{
    if let n=configuredMode{mode=n}
@@ -145,6 +149,7 @@ struct Root:View{
  @StateObject var audio=CallAudio()
  @StateObject var traffic=TrafficMonitor()
  @StateObject var notifications=CallNotifications()
+ @AppStorage("smsNotificationPreviews") var smsPreviews=false
  @State var recordConfirm=false
  @State var page=0
  let pages=[("概览","rectangle.grid.2x2"),("USB 接口","cable.connector"),("蜂窝网络","antenna.radiowaves.left.and.right"),("SIM 与设备","simcard"),("短信","envelope"),("通话","phone"),("AT 终端","terminal")]
@@ -153,7 +158,7 @@ struct Root:View{
  HStack(spacing:0){
  VStack(alignment:.leading,spacing:0){
   HStack(spacing:9){if let u=Bundle.main.url(forResource:"AppIcon",withExtension:"icns"),let img=NSImage(contentsOf:u){Image(nsImage:img).resizable().frame(width:36,height:36)};VStack(alignment:.leading,spacing:2){Text("Cellular").font(.system(size:16,weight:.semibold));Text("ASTROLAB").font(.system(size:9,weight:.medium)).tracking(1.4).foregroundStyle(.secondary)};Spacer(minLength:0)}.padding(.horizontal,14).padding(.vertical,16)
-  ForEach(pages.indices,id:\.self){i in if i==4 || i==6{Divider().padding(.horizontal,14).padding(.vertical,8)};Button{page=i}label:{HStack(spacing:11){Image(systemName:pages[i].1).frame(width:22);Text(pages[i].0).font(.system(size:13,weight:page==i ? .semibold:.regular));Spacer(minLength:0)}.foregroundStyle(page==i ? blue:Color.primary)}.buttonStyle(NavItemStyle(selected:page==i)).accessibilityAddTraits(page==i ? .isSelected:[]).padding(.vertical,1)}
+  ForEach(pages.indices,id:\.self){i in if i==4 || i==6{Divider().padding(.horizontal,14).padding(.vertical,8)};Button{page=i}label:{HStack(spacing:11){Image(systemName:pages[i].1).frame(width:22);Text(pages[i].0).font(.system(size:13,weight:page==i ? .semibold:.regular));Spacer(minLength:0);if i==4 && !m.newSMS.isEmpty{Text("\(m.newSMS.count)").font(.system(size:11,weight:.medium)).monospacedDigit().foregroundStyle(.secondary)}}.foregroundStyle(page==i ? blue:Color.primary)}.buttonStyle(NavItemStyle(selected:page==i)).accessibilityAddTraits(page==i ? .isSelected:[]).padding(.vertical,1)}
 
   Spacer()
   Text("ASTROLAB / node0").font(.system(size:10)).foregroundStyle(.secondary).padding(15)
@@ -164,6 +169,7 @@ struct Root:View{
 
   Divider()
   incomingBubble
+  smsBubble
   if page==4{smsPage.frame(maxWidth:.infinity,maxHeight:.infinity)}else{ScrollView{VStack(alignment:.leading,spacing:17){
    if !m.error.isEmpty{Text(m.error).font(.system(size:12)).foregroundStyle(.red).textSelection(.enabled)}
    if !m.status.isEmpty{Text(m.status).font(.system(size:11)).foregroundStyle(.secondary)}
@@ -181,16 +187,21 @@ struct Root:View{
    else if action=="REJECT_CALL"{await respondToIncoming(call,accept:false)}
    else if action=="com.apple.UNNotificationDefaultActionIdentifier"{page=5}
   }
+  notifications.onSMS={action,event,text in await respondToSMS(action,event:event,text:text)}
   await notifications.configure()
   await notifications.update(m.incomingCall)
  }
+ .onChange(of:m.smsNumber){_ in clearVisibleSMS()}
+ .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in clearVisibleSMS()}
+ .onChange(of:m.newSMS){_ in Task{await dispatchSMSAlerts()}}
+ .onChange(of:m.simKey){_ in notifications.clearSMS(Array(notifications.smsEvents.values));m.notificationDraft=nil}
  .onChange(of:m.incomingCall){_ in Task{await notifications.update(m.incomingCall)}}
- .onDisappear{notifications.invalidate();notifications.onAction=nil;audio.stop()}
- .task{audio.refresh();await m.read();var tick=0;while !Task.isCancelled{try? await Task.sleep(nanoseconds:1_500_000_000);if Task.isCancelled{break};tick+=1;if !m.busy && !m.polling && !m.rebooting{if m.telephonyReady{await m.pollCalls();await autoCallAudio()};if m.automatic && m.pending==nil && m.incomingCall==nil && m.calls.isEmpty && tick%6==0{await m.read(!m.connected,background:true);audio.refresh()};if audio.running && (!m.connected || (ok(m.raw["AT+CLCC"] ?? "") && m.calls.isEmpty)){audio.stop()};if m.automatic && m.pending==nil && m.incomingCall==nil && m.calls.isEmpty && m.telephonyReady && Date().timeIntervalSince(m.lastInboxPoll)>(page==4 ? 15:45){await m.refreshInbox(quiet:true)}}}}
+ .onDisappear{notifications.invalidate();notifications.onAction=nil;notifications.onSMS=nil;notifications.clearSMS(Array(notifications.smsEvents.values));audio.stop()}
+ .task{audio.refresh();await m.read();var tick=0;while !Task.isCancelled{try? await Task.sleep(nanoseconds:1_500_000_000);if Task.isCancelled{break};tick+=1;if !m.busy && !m.polling && !m.rebooting{if m.telephonyReady{await m.pollCalls();await autoCallAudio()};if m.automatic && m.pending==nil && m.incomingCall==nil && m.calls.isEmpty && tick%6==0{await m.read(!m.connected,background:true);audio.refresh()};if audio.running && (!m.connected || (ok(m.raw["AT+CLCC"] ?? "") && m.calls.isEmpty)){audio.stop()};if m.pending==nil && m.incomingCall==nil && m.calls.isEmpty && m.telephonyReady && Date().timeIntervalSince(m.lastInboxPoll)>8{await m.refreshInbox(quiet:true)}}}}
  .onChange(of:m.status){message in if !message.isEmpty{Task{try? await Task.sleep(nanoseconds:3_000_000_000);if m.status==message{m.status=""}}}}
  .onChange(of:m.connected){connected in if !connected{audio.stop()}}
  .onChange(of:m.calls.count){n in if n==0 && ok(m.raw["AT+CLCC"] ?? ""){audio.stop();audio.attempted=false}else if n>0{Task{await autoCallAudio()}}}
- .onChange(of:page){p in if p==4{Task{await m.refreshInbox()}};if p==5{audio.refresh();Task{await m.pollCalls()}}}
+ .onChange(of:page){p in if p==4{clearVisibleSMS();Task{await m.refreshInbox()}};if p==5{audio.refresh();Task{await m.pollCalls()}}}
  .alert(item:$m.pending){c in Alert(title:Text(c.title),message:Text(c.detail),primaryButton:.default(Text(c.rebootOffer ? "立即重启":c.draft != nil ? "发送":c.title=="拨号" ? "拨号":"应用")){Task{await m.apply(c)}},secondaryButton:.cancel(Text(c.rebootOffer ? "稍后":"取消")))}
  }
  var overview:some View{quietOverview}

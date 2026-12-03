@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.6.5-2859CC?style=flat-square" alt="Version 0.6.5">
+  <img src="https://img.shields.io/badge/version-0.6.6-2859CC?style=flat-square" alt="Version 0.6.6">
   <img src="https://img.shields.io/badge/macOS-13.0%2B-536275?style=flat-square" alt="macOS 13.0+">
   <img src="https://img.shields.io/badge/Apple%20Silicon-tested-82996a?style=flat-square" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/status-development-74747B?style=flat-square" alt="In development">
@@ -27,7 +27,7 @@
 | USB | MBIM / ECM / RNDIS / NCM 配置，区分已保存与实际运行模式，重启确认 |
 | NETWORK | 射频、首选制式、APN / PDP、频段、NAT 与数据连接 |
 | SIM | SIM 状态、IMEI / IMSI / ICCID、号码、Code 128 IMEI 条码 |
-| MESSAGES | PDU 与兼容文本发送、SIM / 模块短信同步、会话归并、号码格式化、长短信分段发送 |
+| MESSAGES | macOS 短信通知、 PDU 与兼容文本发送、SIM / 模块短信同步、会话归并、号码格式化、长短信分段发送 |
 | CALLS | macOS 来电通知、 拨号、接听、挂断、通话记录、实验性 USB PCM 双向音频及本地双轨录音 |
 | TERMINAL | AT 命令与响应日志 |
 
@@ -98,10 +98,11 @@ open "build/ASTROLAB Cellular.app"
 
 ## 05 / Development
 
-当前版本 **0.6.5**。
+当前版本 **0.6.6**。
 
 | 版本 | 主要变化 |
 |:--|:--|
+| 0.6.6 | macOS 短信通知、未读计数、通知回复草稿 |
 | 0.6.5 | macOS 系统来电通知、接听与拒接、全局来电气泡 |
 | 0.6.4 | Cellular 命名、仓库与可复现构建脚本 |
 | 0.6.3 | 独立 USB 网络接口实时流量及累计计数 |

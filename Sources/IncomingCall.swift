@@ -61,7 +61,9 @@ extension Store{
 @MainActor final class CallNotifications:NSObject,ObservableObject,UNUserNotificationCenterDelegate{
  @Published var authorized=false
  @Published var notificationError=""
- private var configured=false
+ var configured=false
+ var smsEvents:[String:MessageArrival]=[:]
+ var onSMS:((String,MessageArrival,String?) async ->Void)?
  private var active:IncomingCall?
  private var token:String?
  private var posted=false
@@ -76,14 +78,18 @@ extension Store{
    configured=true
    let accept=UNNotificationAction(identifier:"ACCEPT_CALL",title:"接听",options:[.foreground,.authenticationRequired])
    let reject=UNNotificationAction(identifier:"REJECT_CALL",title:"拒接",options:[.destructive,.authenticationRequired])
+   let openSMS=UNNotificationAction(identifier:"OPEN_SMS",title:"查看",options:[.foreground,.authenticationRequired])
+   let replySMS=UNTextInputNotificationAction(identifier:"REPLY_SMS",title:"回复",options:[.foreground,.authenticationRequired],textInputButtonTitle:"继续",textInputPlaceholder:"短信")
    center.setNotificationCategories([
+    UNNotificationCategory(identifier:"CELLULAR_SMS",actions:[replySMS,openSMS],intentIdentifiers:[],options:[]),
+    UNNotificationCategory(identifier:"CELLULAR_SMS_VIEW",actions:[openSMS],intentIdentifiers:[],options:[]),
     UNNotificationCategory(identifier:category,actions:[accept,reject],intentIdentifiers:[],options:[]),
     UNNotificationCategory(identifier:waitingCategory,actions:[],intentIdentifiers:[],options:[])
    ])
    let pending=await center.pendingNotificationRequests()
    let delivered=await center.deliveredNotifications()
    let ids=pending.map(\.identifier)+delivered.map{$0.request.identifier}
-   let old=ids.filter{$0.hasPrefix(prefix)}
+   let old=ids.filter{$0.hasPrefix(prefix) || $0.hasPrefix("cellular.sms.")}
    center.removePendingNotificationRequests(withIdentifiers:old)
    center.removeDeliveredNotifications(withIdentifiers:old)
    let settings=await center.notificationSettings()
@@ -131,8 +137,12 @@ extension Store{
  nonisolated func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse,withCompletionHandler completionHandler:@escaping()->Void){
   let id=response.notification.request.identifier
   let action=response.actionIdentifier
+  let text=(response as? UNTextInputNotificationResponse)?.userText
   Task{@MainActor in
    defer{completionHandler()}
+   if id.hasPrefix("cellular.sms."),let event=smsEvents[String(id.dropFirst("cellular.sms.".count))]{
+    await onSMS?(action,event,text);return
+   }
    guard id==token,let call=active else{return}
    await onAction?(action,call)
   }

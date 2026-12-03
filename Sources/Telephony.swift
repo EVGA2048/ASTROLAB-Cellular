@@ -136,8 +136,8 @@ extension Store {
  var isoNow:String{ISO8601DateFormatter().string(from:Date()).replacingOccurrences(of:"T",with:" ").replacingOccurrences(of:"Z",with:" UTC")}
  func syncSIM(){
   let id=(clean(raw["AT+QCCID"] ?? "").first ?? "").filter(\.isNumber)
-  guard id.count>=15 else{if !simKey.isEmpty{simKey="";sent=[];callHistory=[];inbox=[];selectedPeer="";smsLoaded=false};return};if simKey==id{return}
-  simKey=id;inbox=[];smsLoaded=false;lastInboxPoll = .distantPast;selectedPeer="";lastCallSignature=""
+  guard id.count>=15 else{if !simKey.isEmpty{simKey="";resetMessageAlerts();sent=[];callHistory=[];inbox=[];selectedPeer="";smsLoaded=false};return};if simKey==id{return}
+  simKey=id;resetMessageAlerts();inbox=[];smsLoaded=false;lastInboxPoll = .distantPast;selectedPeer="";lastCallSignature=""
   sent=(try? JSONDecoder().decode([MessageRow].self,from:UserDefaults.standard.data(forKey:"sent."+id) ?? Data())) ?? []
   callHistory=(try? JSONDecoder().decode([CallRecord].self,from:UserDefaults.standard.data(forKey:"calls."+id) ?? Data())) ?? []
  }
@@ -161,22 +161,22 @@ extension Store {
  func refreshInbox(quiet:Bool=false)async{
   guard !busy,!polling,telephonyReady else{return}
   if !quiet{busy=true}else{polling=true};lastInboxPoll=Date()
-  let result=await Task.detached{()->([MessageRow],String,Bool) in
-   var out:[MessageRow]=[],errs:[String]=[];var any=false
+  let result=await Task.detached{()->([MessageRow],String,Set<String>) in
+   var out:[MessageRow]=[],errs:[String]=[];var successful=Set<String>()
    let mode=Transport.run(["AT+CMGF=0"])
-   guard ok(mode.values["AT+CMGF=0"] ?? "") else{return([],mode.error+" "+(mode.values["AT+CMGF=0"] ?? ""),false)}
+   guard ok(mode.values["AT+CMGF=0"] ?? "") else{return([],mode.error+" "+(mode.values["AT+CMGF=0"] ?? ""),[])}
    let notify=Transport.run(["AT+CNMI?"]);if value(notify.values["AT+CNMI?"] ?? "","+CNMI:") != "2,1,0,0,0"{let fix=Transport.run(["AT+CNMI=2,1,0,0,0"]);if !ok(fix.values["AT+CNMI=2,1,0,0,0"] ?? ""){errs.append("短信通知配置失败")}}
    for loc in ["SM","ME"]{
     let sel="AT+CPMS=\""+loc+"\"";let selection=Transport.run([sel]);if !ok(selection.values[sel] ?? ""){errs.append(loc+": "+(selection.values[sel] ?? selection.error));continue};let r=Transport.run(["AT+CMGL=4"])
     if !ok(r.values["AT+CMGL=4"] ?? ""){errs.append(loc+": "+(r.error.isEmpty ? (r.values["AT+CMGL=4"] ?? r.values[sel] ?? "无响应"):r.error));continue}
-    any=true
+    successful.insert(loc)
     out += SMSItem.parse(r.values["AT+CMGL=4"] ?? "").map{MessageRow(id:loc+":"+String($0.id),number:$0.number,body:$0.body,date:$0.date,outgoing:["已发送","未发送"].contains($0.state),state:$0.state,storage:loc,index:$0.id)}
    }
-   return(out,errs.joined(separator:"\n"),any)
+   return(out,errs.joined(separator:"\n"),successful)
   }.value
   busy=false;polling=false
-  if result.2{inbox=result.0;smsLoaded=true;if selectedPeer.isEmpty && smsNumber.isEmpty && smsText.isEmpty,let p=peers.first{selectedPeer=p;smsNumber=replyAddress(p)}}
-  if !result.1.isEmpty && !quiet{smsDiagnostic=result.1;smsResult=result.2 ? "部分存储读取失败":"短信同步失败"}
+  if !result.2.isEmpty{acceptInbox(result.0,storages:result.2);if selectedPeer.isEmpty && smsNumber.isEmpty && smsText.isEmpty,let p=peers.first{selectedPeer=p;smsNumber=replyAddress(p)}}
+  if !result.1.isEmpty && !quiet{smsDiagnostic=result.1;smsResult = !result.2.isEmpty ? "部分存储读取失败":"短信同步失败"}
   else if !quiet{smsResult="短信已同步"}
  }
  func smsOperation(_ op:String,storage:String,payload:String?=nil)async{
@@ -225,8 +225,8 @@ extension Store {
    };return(completed,pdus.count,diag)
   }.value
   busy=false;smsDiagnostic=result.2
-  if result.0==result.1{smsResult="已提交 · 尚未确认送达";sent.insert(MessageRow(id:UUID().uuidString,number:number,body:body,date:isoNow,outgoing:true,state:"已提交",storage:"LOCAL",index:nil),at:0);persistHistory();if smsText==body && effectiveNumber==number{smsText=""};selectedPeer=conversationKey(number)}
-  else{smsResult=result.0>0 ? "部分提交 \(result.0)/\(result.1)，不要直接重发":"发送失败或结果未确认";if result.0>0{sent.insert(MessageRow(id:UUID().uuidString,number:number,body:body,date:isoNow,outgoing:true,state:"部分提交",storage:"LOCAL",index:nil),at:0);persistHistory()}}
+  if result.0==result.1{if notificationDraft?.number==number && notificationDraft?.body==body{notificationDraft=nil};smsResult="已提交 · 尚未确认送达";sent.insert(MessageRow(id:UUID().uuidString,number:number,body:body,date:isoNow,outgoing:true,state:"已提交",storage:"LOCAL",index:nil),at:0);persistHistory();if smsText==body && effectiveNumber==number{smsText=""};selectedPeer=conversationKey(number)}
+  else{if result.0>0 && notificationDraft?.number==number && notificationDraft?.body==body{notificationDraft=nil};smsResult=result.0>0 ? "部分提交 \(result.0)/\(result.1)，不要直接重发":"发送失败或结果未确认";if result.0>0{sent.insert(MessageRow(id:UUID().uuidString,number:number,body:body,date:isoNow,outgoing:true,state:"部分提交",storage:"LOCAL",index:nil),at:0);persistHistory()}}
  }
 }
 extension Root{
