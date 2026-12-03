@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.6.4-2859CC?style=flat-square" alt="Version 0.6.4">
+  <img src="https://img.shields.io/badge/version-0.6.5-2859CC?style=flat-square" alt="Version 0.6.5">
   <img src="https://img.shields.io/badge/macOS-13.0%2B-536275?style=flat-square" alt="macOS 13.0+">
   <img src="https://img.shields.io/badge/Apple%20Silicon-tested-82996a?style=flat-square" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/status-development-74747B?style=flat-square" alt="In development">
@@ -28,7 +28,7 @@
 | NETWORK | 射频、首选制式、APN / PDP、频段、NAT 与数据连接 |
 | SIM | SIM 状态、IMEI / IMSI / ICCID、号码、Code 128 IMEI 条码 |
 | MESSAGES | PDU 与兼容文本发送、SIM / 模块短信同步、会话归并、号码格式化、长短信分段发送 |
-| CALLS | 拨号、接听、挂断、通话记录、实验性 USB PCM 双向音频及本地双轨录音 |
+| CALLS | macOS 来电通知、 拨号、接听、挂断、通话记录、实验性 USB PCM 双向音频及本地双轨录音 |
 | TERMINAL | AT 命令与响应日志 |
 
 流量监测读取 RM500U 对应网络接口的收发计数，显示实时速率、60 秒历史及累计流量。
@@ -98,10 +98,11 @@ open "build/ASTROLAB Cellular.app"
 
 ## 05 / Development
 
-当前版本 **0.6.4**。
+当前版本 **0.6.5**。
 
 | 版本 | 主要变化 |
 |:--|:--|
+| 0.6.5 | macOS 系统来电通知、接听与拒接、全局来电气泡 |
 | 0.6.4 | Cellular 命名、仓库与可复现构建脚本 |
 | 0.6.3 | 独立 USB 网络接口实时流量及累计计数 |
 | 0.6.2 | 收件人号码格式化与短信内电话识别 |
@@ -125,6 +126,8 @@ open "build/ASTROLAB Cellular.app"
 - ECM 流量统计及 MBIM AT 通信已测试；NCM / RNDIS 取决于系统驱动。其他模块、固件和 Intel Mac 待测试，Windows 版本待开发。
 - 部分网络的国际短信收发、双向通话音频仍在调试；接收长短信暂未自动合并。「已提交」为模块发送回执。
 - 本地构建未经过 Apple 公证。分享 AT 日志前可先隐藏设备识别号码及短信内容。
+
+- 来电监测需保持应用运行且主窗口打开；系统横幅取决于通知权限与专注模式。通话等待暂仅提示。
 
 </details>
 

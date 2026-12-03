@@ -144,6 +144,7 @@ struct Root:View{
  @StateObject var m=Store()
  @StateObject var audio=CallAudio()
  @StateObject var traffic=TrafficMonitor()
+ @StateObject var notifications=CallNotifications()
  @State var recordConfirm=false
  @State var page=0
  let pages=[("概览","rectangle.grid.2x2"),("USB 接口","cable.connector"),("蜂窝网络","antenna.radiowaves.left.and.right"),("SIM 与设备","simcard"),("短信","envelope"),("通话","phone"),("AT 终端","terminal")]
@@ -162,8 +163,8 @@ struct Root:View{
   HStack(spacing:12){Text(pages[page].0).font(.system(size:15,weight:.semibold));Spacer();if m.busy{ProgressView().controlSize(.small)};Toggle("自动刷新",isOn:$m.automatic).toggleStyle(.checkbox).font(.system(size:12));Button{Task{if page==4{await m.refreshInbox()}else if page==5{await m.pollCalls()}else{await m.read()}}}label:{Image(systemName:"arrow.clockwise").frame(width:20,height:20)}.buttonStyle(.borderless).disabled(m.busy).help("刷新")}.padding(.horizontal,22).frame(height:44)
 
   Divider()
+  incomingBubble
   if page==4{smsPage.frame(maxWidth:.infinity,maxHeight:.infinity)}else{ScrollView{VStack(alignment:.leading,spacing:17){
-   if page != 5 && m.incoming{HStack{Image(systemName:"phone.arrow.down.left");Text("来电 "+(m.calls.first(where:{$0.count>5 && ["4","5"].contains($0[2])})?[5] ?? "未知号码"));Spacer();Action(title:"查看",primary:true){page=5}}.padding(12).background(blue.opacity(0.08))}
    if !m.error.isEmpty{Text(m.error).font(.system(size:12)).foregroundStyle(.red).textSelection(.enabled)}
    if !m.status.isEmpty{Text(m.status).font(.system(size:11)).foregroundStyle(.secondary)}
    switch page{case 0:overview;case 1:usbPage;case 2:networkPage;case 3:simPage;case 4:smsPage;case 5:callPage;default:terminalPage}
@@ -174,7 +175,18 @@ struct Root:View{
  }.frame(minWidth:650,maxWidth:.infinity).background(Color(nsColor:.textBackgroundColor))
  }.frame(minWidth:900,minHeight:660).tint(blue)
  .task{await traffic.run()}
- .task{audio.refresh();await m.read();var tick=0;while !Task.isCancelled{try? await Task.sleep(nanoseconds:1_500_000_000);if Task.isCancelled{break};tick+=1;if m.automatic && m.pending==nil && !m.busy && !m.polling && !m.rebooting{if m.telephonyReady{await m.pollCalls();await autoCallAudio()};if tick%6==0{await m.read(!m.connected,background:true);audio.refresh()};if audio.running && (!m.connected || (ok(m.raw["AT+CLCC"] ?? "") && m.calls.isEmpty)){audio.stop()};if m.telephonyReady && Date().timeIntervalSince(m.lastInboxPoll)>(page==4 ? 15:45){await m.refreshInbox(quiet:true)}}}}
+ .task{
+  notifications.onAction={action,call in
+   if action=="ACCEPT_CALL"{await respondToIncoming(call,accept:true)}
+   else if action=="REJECT_CALL"{await respondToIncoming(call,accept:false)}
+   else if action=="com.apple.UNNotificationDefaultActionIdentifier"{page=5}
+  }
+  await notifications.configure()
+  await notifications.update(m.incomingCall)
+ }
+ .onChange(of:m.incomingCall){_ in Task{await notifications.update(m.incomingCall)}}
+ .onDisappear{notifications.invalidate();notifications.onAction=nil;audio.stop()}
+ .task{audio.refresh();await m.read();var tick=0;while !Task.isCancelled{try? await Task.sleep(nanoseconds:1_500_000_000);if Task.isCancelled{break};tick+=1;if !m.busy && !m.polling && !m.rebooting{if m.telephonyReady{await m.pollCalls();await autoCallAudio()};if m.automatic && m.pending==nil && m.incomingCall==nil && m.calls.isEmpty && tick%6==0{await m.read(!m.connected,background:true);audio.refresh()};if audio.running && (!m.connected || (ok(m.raw["AT+CLCC"] ?? "") && m.calls.isEmpty)){audio.stop()};if m.automatic && m.pending==nil && m.incomingCall==nil && m.calls.isEmpty && m.telephonyReady && Date().timeIntervalSince(m.lastInboxPoll)>(page==4 ? 15:45){await m.refreshInbox(quiet:true)}}}}
  .onChange(of:m.status){message in if !message.isEmpty{Task{try? await Task.sleep(nanoseconds:3_000_000_000);if m.status==message{m.status=""}}}}
  .onChange(of:m.connected){connected in if !connected{audio.stop()}}
  .onChange(of:m.calls.count){n in if n==0 && ok(m.raw["AT+CLCC"] ?? ""){audio.stop();audio.attempted=false}else if n>0{Task{await autoCallAudio()}}}
@@ -197,4 +209,4 @@ struct Root:View{
  }
  }
 }
-@main struct WWANApp:App{var body:some Scene{WindowGroup("ASTROLAB Cellular"){Root()}.defaultSize(width:1080,height:750)}}
+@main struct WWANApp:App{var body:some Scene{Window("ASTROLAB Cellular",id:"cellular-main"){Root()}.defaultSize(width:1080,height:750)}}

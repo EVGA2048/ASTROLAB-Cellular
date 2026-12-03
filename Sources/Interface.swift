@@ -209,9 +209,12 @@ extension Root{
     if !m.calls.isEmpty{
      VStack(alignment:.leading,spacing:9){
       ForEach(Array(m.calls.enumerated()),id:\.offset){_,a in if a.count>2{Text(a.count>5 ? a[5]:"未知号码").font(.system(size:24,weight:.medium));Text(["0":"通话中","1":"保持","2":"拨号中","3":"对方振铃","4":"来电","5":"等待"][a[2]] ?? a[2]).font(.system(size:12)).foregroundStyle(.secondary)}}
-      HStack{if m.incoming{Action(title:"接听",primary:true,disabled:locked){Task{await m.apply(Change(title:"接听",detail:"",commands:["ATA"],reload:false))}}};Button("挂断",role:.destructive){Task{await m.apply(Change(title:"挂断",detail:"",commands:["ATH"],reload:false))}}.buttonStyle(.borderedProminent).tint(.red).disabled(locked)}
+      if !m.incoming{Button("挂断",role:.destructive){Task{await m.apply(Change(title:"挂断",detail:"",commands:["ATH"],reload:false))}}.buttonStyle(.borderedProminent).tint(.red).disabled(locked)}
      }
     }
+    HStack{Text("来电通知").font(.system(size:12)).foregroundStyle(.secondary);Spacer();if notifications.authorized{Button("测试通知"){Task{await notifications.testNotification()}}.buttonStyle(.borderless)}else{Button("通知设置…"){if let url=URL(string:"x-apple.systempreferences:com.apple.Notifications-Settings.extension"){NSWorkspace.shared.open(url)}}.buttonStyle(.borderless)}}
+    if !notifications.notificationError.isEmpty{Text(notifications.notificationError).font(.system(size:11)).foregroundStyle(.secondary)}
+    if !m.callResult.isEmpty{Text(m.callResult).font(.system(size:11)).foregroundStyle(.secondary)}
     audioPanel.confirmationDialog("开始通话录音？",isPresented:$recordConfirm,titleVisibility:.visible){Button("开始录音"){audio.record()};Button("取消",role:.cancel){}} message:{Text("将在本机保存双轨音频。请确认已取得必要同意。")}
     SectionBox(title:"近期通话"){
      if m.callHistory.isEmpty{Text("无通话记录").font(.system(size:13)).foregroundStyle(.secondary).padding(.vertical,12)}

@@ -77,7 +77,6 @@ struct MessagesView:View{
     header
     Divider()
     if !m.telephonyReady{HStack{Text(m.connected ? m.sim:"模块未连接").font(.system(size:12));Spacer();if m.connected && m.cfun != "1"{Action(title:"启用射频"){m.ask("启用射频","启用蜂窝网络。",["AT+CFUN=1"])}}}.padding(12).background(Color(nsColor:.controlBackgroundColor))}
-    if m.incoming{HStack{Text("来电");Spacer();Action(title:"查看",primary:true){dial(m.calls.first(where:{$0.count>5 && ["4","5"].contains($0[2])})?[5] ?? "")}}.padding(10).background(blue.opacity(0.08))}
     history
     composer
    }.frame(minWidth:350,maxWidth:.infinity,maxHeight:.infinity)
@@ -191,7 +190,7 @@ extension Root {
    if m.modeNeedsRestart{Text("待重启").foregroundStyle(blue).lineLimit(1)}
    Spacer(minLength:2)
    if m.busy{Text("处理中").lineLimit(1)}else if let d=m.updated{Text(d,style:.time).monospacedDigit().lineLimit(1).help(m.status.isEmpty ? "最近刷新":m.status)}
-   Text("0.6.4").monospacedDigit()
+   Text("0.6.5").monospacedDigit()
   }.font(.system(size:10)).foregroundStyle(.secondary).padding(.horizontal,12).frame(height:27).background(Color(nsColor:.windowBackgroundColor))
  }
  func statusItem(_ icon:String,_ label:String)->some View{HStack(spacing:4){Image(systemName:icon);Text(label).lineLimit(1)}}
